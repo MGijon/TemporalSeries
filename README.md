@@ -102,6 +102,40 @@ let series = TemporalSeries::new(index, backend).unwrap();
 println!("{:?}", series.get(2)); // Some(30.0)
 ```
 
+### Chunked
+
+Values are stored in a `Vec<Vec<T>>` of fixed-size chunks. A new chunk is
+allocated only when the current one is full, so no existing data is ever copied
+on append. This makes `ChunkedBackend` the best choice when you build a series
+incrementally — streaming records from a queue or cursor — and want to avoid
+the periodic full-buffer reallocation that a growing `Vec` incurs.
+
+```rust
+use temporalseries::series::TemporalSeries;
+use temporalseries::storage::ChunkedBackend;
+
+// 5 values split into chunks of 2: [[10, 20], [30, 40], [50]]
+let backend = ChunkedBackend::new(vec![10.0_f64, 20.0, 30.0, 40.0, 50.0], 2);
+
+println!("n_chunks: {}", backend.n_chunks()); // 3
+
+let series = TemporalSeries::new(vec![1_i64, 2, 3, 4, 5], backend).unwrap();
+println!("{:?}", series.get(2)); // Some(30.0)
+```
+
+Incremental appends — a new chunk is only allocated when the previous one is full:
+
+```rust
+use temporalseries::storage::{ChunkedBackend, StorageBackend};
+
+let mut backend: ChunkedBackend<f64> = ChunkedBackend::new(vec![], 3);
+for v in [1.0, 2.0, 3.0, 4.0] {
+    backend.push(v);
+}
+// chunks: [[1, 2, 3], [4]]
+assert_eq!(backend.n_chunks(), 2);
+```
+
 ### Row
 
 Each observation is stored as a `RowRecord { timestamp, value }`. This layout
@@ -125,11 +159,12 @@ let series = TemporalSeries::new(index, backend).unwrap();
 println!("{:?}", series.get(2)); // Some(30.0)
 ```
 
-| | Columnar | Row |
-|---|---|---|
-| Memory layout | values packed, index separate | timestamp + value interleaved per record |
-| Best for | column scans, aggregations | record-at-a-time ingestion |
-| Extra allocation | separate index `Vec` | none beyond the records themselves |
+| | Columnar | Row | Chunked |
+|---|---|---|---|
+| Memory layout | values packed, index separate | timestamp + value interleaved per record | fixed-size `Vec<Vec<T>>` chunks |
+| Best for | column scans, aggregations | record-at-a-time ingestion | high-frequency appends |
+| Append cost | amortised O(1), may copy full buffer | amortised O(1), may copy full buffer | amortised O(1), never copies existing chunks |
+| Random access | O(1) | O(1) | O(1) |
 
 ## Timestamp units (`chrono` feature)
 
@@ -292,6 +327,7 @@ output length equal to the input length and preserves index alignment.
 | `input_output` | `cargo run --example input_output` | Reads a series from `examples/input.csv`, writes it to `examples/output.csv`, and reads it back |
 | `temporal_series_with_columnar_backend` | `cargo run --example temporal_series_with_columnar_backend` | Builds a `TemporalSeries` with a `ColumnarBackend` and demonstrates access and iteration |
 | `temporal_series_with_row_backend` | `cargo run --example temporal_series_with_row_backend` | Builds a `TemporalSeries` with a `RowBackend` and demonstrates access and iteration |
+| `temporal_series_with_chunked_backend` | `cargo run --example temporal_series_with_chunked_backend` | Builds a `TemporalSeries` with a `ChunkedBackend`, demonstrates chunk layout, incremental appends, and slicing |
 | `panel` | `cargo run --example panel` | Builds a `Panel` of named series on a shared index and demonstrates all analytical methods (statistics, returns, moving averages, volatility, autocorrelation, stationarity, and normality) applied column-by-column |
 | `temporal_series_with_chrono` | `cargo run --example temporal_series_with_chrono --features chrono` | Builds a `TemporalSeries` from `DateTime<Utc>` values and round-trips the index back to calendar dates |
 | `dickey_fuller_test` | `cargo run --example dickey_fuller_test` | Contrasts a trending vs. alternating series with the Dickey-Fuller test, shown for both `TimeSeries` and `TemporalSeries` |
