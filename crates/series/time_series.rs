@@ -15,6 +15,22 @@ use crate::rolling::RollingSeries;
 ///   sentinel for missing or undefined observations (e.g. the first element
 ///   after a [`TimeSeries::diff`] or [`TimeSeries::shift`]).
 ///
+/// # Serialization
+///
+/// With the `serde` feature enabled, `TimeSeries` derives [`serde::Serialize`]
+/// and [`serde::Deserialize`]. The JSON representation uses two fields,
+/// `"index"` and `"values"`:
+///
+/// ```json
+/// {"index":[1,2,3],"values":[100.0,110.0,121.0]}
+/// ```
+///
+/// **Note on `NaN`:** JSON has no native representation for `NaN`. When
+/// serializing with `serde_json`, `NaN` values are mapped to `null`, which
+/// means the round-trip is lossy — `null` cannot be deserialized back as an
+/// `f64`. Formats that preserve IEEE 754 special values (e.g. MessagePack,
+/// bincode) do not have this limitation.
+///
 /// # Example
 ///
 /// ```rust
@@ -28,6 +44,7 @@ use crate::rolling::RollingSeries;
 /// assert_eq!(ts.len(), 3);
 /// ```
 #[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeSeries {
     pub index: Vec<i64>,
     pub values: Vec<f64>,

@@ -21,6 +21,25 @@ pub type Timestamp = i64;
 ///
 /// Both invariants are enforced at construction time by [`Panel::new`].
 ///
+/// # Serialization
+///
+/// With the `serde` feature enabled, `Panel` derives [`serde::Serialize`]
+/// and [`serde::Deserialize`]. The JSON representation exposes three fields:
+///
+/// ```json
+/// {
+///   "index": [1, 2, 3],
+///   "symbols": ["AAPL", "MSFT"],
+///   "values": [[150.0, 152.0, 149.0], [300.0, 305.0, 298.0]]
+/// }
+/// ```
+///
+/// **Invariants on deserialization:** the derived `Deserialize` reconstructs
+/// the struct directly without calling [`Panel::new`], so the length invariants
+/// are not re-checked. A `Panel` deserialized from a valid serialized `Panel`
+/// is always valid; deserializing hand-crafted or untrusted JSON with
+/// mismatched lengths will produce an inconsistent `Panel`.
+///
 /// # Analytical methods
 ///
 /// Every analytical method available on [`TimeSeries`] is also available on
@@ -48,6 +67,7 @@ pub type Timestamp = i64;
 ///
 /// assert_eq!(panel.shape(), (3, 2));
 /// ```
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Panel {
     index: Vec<Timestamp>,
     symbols: Vec<String>,
