@@ -138,6 +138,25 @@ impl Panel {
         self.index.is_empty()
     }
 
+    /// Returns the shared time index as a slice.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use temporalseries::panel::Panel;
+    ///
+    /// let panel = Panel::new(
+    ///     vec![10, 20, 30],
+    ///     vec!["A".into()],
+    ///     vec![vec![1.0, 2.0, 3.0]],
+    /// ).unwrap();
+    ///
+    /// assert_eq!(panel.index(), &[10, 20, 30]);
+    /// ```
+    pub fn index(&self) -> &[Timestamp] {
+        &self.index
+    }
+
     /// Returns the number of series (columns) in the panel.
     ///
     /// # Example

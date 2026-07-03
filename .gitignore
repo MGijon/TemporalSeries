@@ -10,3 +10,5 @@
 
 # test outputs
 test_output.csv
+test_panel_*.csv
+examples/panel_output.csv
