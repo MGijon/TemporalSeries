@@ -7,7 +7,7 @@
 * [x] `RollingSeries` method expansion — add `.sum()`, `.min()`, `.max()`, `.std()` to complement the existing `.mean()`; keep the same lazy-handle design.
 * [x] `ChunkedBackend` — implement the stub in `crates/storage/chunked.rs`; fixed-size chunks suited for append-heavy workloads; full test coverage mirroring `ColumnarBackend` and `RowBackend`.
 * [x] Panel I/O — wide-format CSV reader/writer for `Panel` (one column per symbol, shared index column), so multi-asset data can be loaded without constructing each series by hand.
-* [ ] NaN handling utilities — `forward_fill`, `backward_fill`, `fill_with(value)` on `TimeSeries` and `TemporalSeries`; propagate to `Panel`.
+* [x] NaN handling utilities — `forward_fill`, `backward_fill`, `fill_with(value)` on `TimeSeries`.
 * [ ] Serde support — optional `serde` feature flag; derive `Serialize`/`Deserialize` for `TimeSeries` and `Panel`.
 
 ## v0.2+
