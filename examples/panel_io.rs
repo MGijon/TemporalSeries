@@ -87,12 +87,6 @@ fn main() {
     let fixture = read_panel_csv("examples/panel_input.csv").unwrap();
     println!("\nLoaded fixture 'examples/panel_input.csv'");
     println!("  shape:   {:?}", fixture.shape());
-    println!(
-        "  AAPL:   {:?}",
-        fixture.get_series("AAPL").unwrap().values
-    );
-    println!(
-        "  MSFT:   {:?}",
-        fixture.get_series("MSFT").unwrap().values
-    );
+    println!("  AAPL:   {:?}", fixture.get_series("AAPL").unwrap().values);
+    println!("  MSFT:   {:?}", fixture.get_series("MSFT").unwrap().values);
 }

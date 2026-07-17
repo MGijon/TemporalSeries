@@ -26,7 +26,10 @@ fn test__given_invalid_path__when_write_parquet__then_returns_io_error() {
     let result = write_parquet(&ts, path);
     // Then
     assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), TemporalSeriesError::IoError(_)));
+    assert!(matches!(
+        result.unwrap_err(),
+        TemporalSeriesError::IoError(_)
+    ));
 }
 
 #[test]
@@ -59,8 +62,11 @@ fn test__given_time_series__when_write_then_read__then_round_trip_preserves_valu
 #[allow(non_snake_case)]
 fn test__given_time_series__when_write_then_read__then_round_trip_preserves_length() {
     // Given
-    let ts = TimeSeries::new(vec![1, 2, 3, 4, 5, 6, 7], vec![7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0])
-        .unwrap();
+    let ts = TimeSeries::new(
+        vec![1, 2, 3, 4, 5, 6, 7],
+        vec![7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+    )
+    .unwrap();
     let path = "test_parquet_round_trip_len.parquet";
     // When
     write_parquet(&ts, path).unwrap();
@@ -87,10 +93,9 @@ fn test__given_single_element_series__when_write_then_read__then_round_trip_pres
 #[test]
 #[allow(non_snake_case)]
 fn test__given_time_series_with_negative_indices__when_write_then_read__then_round_trip_preserves_data()
-{
+ {
     // Given
-    let ts =
-        TimeSeries::new(vec![-3, -2, -1, 0, 1], vec![10.0, 20.0, 30.0, 40.0, 50.0]).unwrap();
+    let ts = TimeSeries::new(vec![-3, -2, -1, 0, 1], vec![10.0, 20.0, 30.0, 40.0, 50.0]).unwrap();
     let path = "test_parquet_round_trip_neg.parquet";
     // When
     write_parquet(&ts, path).unwrap();

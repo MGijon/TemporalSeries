@@ -254,8 +254,8 @@ impl<'a> RollingSeries<'a> {
         for (i, val) in result.iter_mut().enumerate().skip(self.window - 1) {
             let slice = &self.series.values[i + 1 - self.window..=i];
             let mean = slice.iter().sum::<f64>() / self.window as f64;
-            let variance = slice.iter().map(|x| (x - mean).powi(2)).sum::<f64>()
-                / (self.window - 1) as f64;
+            let variance =
+                slice.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (self.window - 1) as f64;
             *val = variance.sqrt();
         }
 

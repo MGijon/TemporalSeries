@@ -43,8 +43,7 @@ pub fn write_parquet(ts: &TimeSeries, path: &str) -> Result<(), TemporalSeriesEr
     let schema = Arc::new(parse_message_type(SCHEMA).map_err(map_parquet_err)?);
     let props = Arc::new(WriterProperties::builder().build());
     let file = File::create(path)?;
-    let mut writer =
-        SerializedFileWriter::new(file, schema, props).map_err(map_parquet_err)?;
+    let mut writer = SerializedFileWriter::new(file, schema, props).map_err(map_parquet_err)?;
 
     let mut rg = writer.next_row_group().map_err(map_parquet_err)?;
 
@@ -106,7 +105,7 @@ pub fn read_parquet(path: &str) -> Result<TimeSeries, TemporalSeriesError> {
             _ => {
                 return Err(TemporalSeriesError::ParseError(
                     "column 0: expected INT64 (index)".into(),
-                ))
+                ));
             }
         }
 
@@ -120,7 +119,7 @@ pub fn read_parquet(path: &str) -> Result<TimeSeries, TemporalSeriesError> {
             _ => {
                 return Err(TemporalSeriesError::ParseError(
                     "column 1: expected DOUBLE (value)".into(),
-                ))
+                ));
             }
         }
     }

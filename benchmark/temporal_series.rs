@@ -92,13 +92,7 @@ fn bench_columnar_rolling_std(c: &mut Criterion) {
     let ts = make_columnar();
     c.bench_function(
         &format!("TemporalSeries<Columnar>::rolling_std window={WINDOW} 1000"),
-        |b| {
-            b.iter(|| {
-                black_box(&ts)
-                    .rolling_standard_deviation(WINDOW)
-                    .unwrap()
-            })
-        },
+        |b| b.iter(|| black_box(&ts).rolling_standard_deviation(WINDOW).unwrap()),
     );
 }
 
@@ -106,13 +100,7 @@ fn bench_row_rolling_std(c: &mut Criterion) {
     let ts = make_row();
     c.bench_function(
         &format!("TemporalSeries<Row>::rolling_std window={WINDOW} 1000"),
-        |b| {
-            b.iter(|| {
-                black_box(&ts)
-                    .rolling_standard_deviation(WINDOW)
-                    .unwrap()
-            })
-        },
+        |b| b.iter(|| black_box(&ts).rolling_standard_deviation(WINDOW).unwrap()),
     );
 }
 

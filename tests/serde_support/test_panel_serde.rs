@@ -95,8 +95,5 @@ fn test__given_raw_json__when_deserialize_panel__then_produces_correct_panel() {
     assert_eq!(panel.shape(), (2, 1));
     assert_eq!(panel.symbols(), &["SPY"]);
     assert_eq!(panel.index(), &[1, 2]);
-    assert_eq!(
-        panel.get_series("SPY").unwrap().values,
-        vec![430.0, 432.5]
-    );
+    assert_eq!(panel.get_series("SPY").unwrap().values, vec![430.0, 432.5]);
 }

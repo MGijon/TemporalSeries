@@ -28,11 +28,7 @@ fn test__given_time_series__when_round_trip_via_json__then_index_is_preserved() 
 #[allow(non_snake_case)]
 fn test__given_time_series__when_round_trip_via_json__then_values_are_preserved() {
     // Given
-    let ts = TimeSeries::new(
-        vec![1, 2, 3, 4, 5],
-        vec![1.5, 2.5, 3.5, 4.5, 5.5],
-    )
-    .unwrap();
+    let ts = TimeSeries::new(vec![1, 2, 3, 4, 5], vec![1.5, 2.5, 3.5, 4.5, 5.5]).unwrap();
     // When
     let json = serde_json::to_string(&ts).unwrap();
     let loaded: TimeSeries = serde_json::from_str(&json).unwrap();

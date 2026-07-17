@@ -44,11 +44,7 @@ fn main() {
     // TimeSeries round-trip
     // -----------------------------------------------------------------------
 
-    let ts = TimeSeries::new(
-        vec![1, 2, 3, 4, 5],
-        vec![100.0, 102.5, 99.0, 104.0, 107.5],
-    )
-    .unwrap();
+    let ts = TimeSeries::new(vec![1, 2, 3, 4, 5], vec![100.0, 102.5, 99.0, 104.0, 107.5]).unwrap();
 
     let ts_json = serde_json::to_string_pretty(&ts).unwrap();
     println!("TimeSeries as JSON:\n{ts_json}\n");
@@ -65,10 +61,7 @@ fn main() {
     let panel = Panel::new(
         vec![1, 2, 3],
         vec!["AAPL".into(), "MSFT".into()],
-        vec![
-            vec![150.0, 152.0, 149.0],
-            vec![300.0, 305.0, 298.0],
-        ],
+        vec![vec![150.0, 152.0, 149.0], vec![300.0, 305.0, 298.0]],
     )
     .unwrap();
 

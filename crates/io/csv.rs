@@ -148,11 +148,7 @@ pub fn read_panel_csv(path: &str) -> Result<Panel, TemporalSeriesError> {
         }
 
         let idx = parts[0].trim().parse::<i64>().map_err(|e| {
-            TemporalSeriesError::ParseError(format!(
-                "line {}: invalid index — {}",
-                line_no + 2,
-                e
-            ))
+            TemporalSeriesError::ParseError(format!("line {}: invalid index — {}", line_no + 2, e))
         })?;
         index.push(idx);
 

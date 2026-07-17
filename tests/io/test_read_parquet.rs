@@ -13,7 +13,10 @@ fn test__given_non_existent_file__when_read_parquet__then_returns_io_error() {
     let result = read_parquet(path);
     // Then
     assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), TemporalSeriesError::IoError(_)));
+    assert!(matches!(
+        result.unwrap_err(),
+        TemporalSeriesError::IoError(_)
+    ));
 }
 
 #[test]
@@ -87,6 +90,10 @@ fn test__given_time_series_with_float_precision__when_write_then_read__then_valu
     let loaded = read_parquet(path).unwrap();
     // Then
     for (orig, got) in ts.values.iter().zip(loaded.values.iter()) {
-        assert_eq!(orig.to_bits(), got.to_bits(), "value mismatch: {orig} vs {got}");
+        assert_eq!(
+            orig.to_bits(),
+            got.to_bits(),
+            "value mismatch: {orig} vs {got}"
+        );
     }
 }
