@@ -29,6 +29,11 @@ name = "panel"
 path = "benchmark/panel.rs"
 harness = false
 
+[[bench]]
+name = "temporal_series"
+path = "benchmark/temporal_series.rs"
+harness = false
+
 [dependencies]
 chrono = { version = "0.4", optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
