@@ -14,6 +14,7 @@ use std::ops::Range;
 /// |---|---|---|
 /// | [`ColumnarBackend<T>`](crate::storage::ColumnarBackend) | Contiguous `Vec<T>` | Column scans, aggregations |
 /// | [`RowBackend<T>`](crate::storage::RowBackend) | `Vec<RowRecord<T>>` (timestamp + value per record) | Record-at-a-time ingestion |
+/// | [`ChunkedBackend<T>`](crate::storage::ChunkedBackend) | `Vec<Vec<T>>` of fixed-size chunks | High-frequency appends without full-buffer reallocation |
 ///
 /// # Implementing a custom backend
 ///

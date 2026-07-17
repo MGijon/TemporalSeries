@@ -15,6 +15,22 @@ use crate::rolling::RollingSeries;
 ///   sentinel for missing or undefined observations (e.g. the first element
 ///   after a [`TimeSeries::diff`] or [`TimeSeries::shift`]).
 ///
+/// # Serialization
+///
+/// With the `serde` feature enabled, `TimeSeries` derives [`serde::Serialize`]
+/// and [`serde::Deserialize`]. The JSON representation uses two fields,
+/// `"index"` and `"values"`:
+///
+/// ```json
+/// {"index":[1,2,3],"values":[100.0,110.0,121.0]}
+/// ```
+///
+/// **Note on `NaN`:** JSON has no native representation for `NaN`. When
+/// serializing with `serde_json`, `NaN` values are mapped to `null`, which
+/// means the round-trip is lossy — `null` cannot be deserialized back as an
+/// `f64`. Formats that preserve IEEE 754 special values (e.g. MessagePack,
+/// bincode) do not have this limitation.
+///
 /// # Example
 ///
 /// ```rust
@@ -28,6 +44,7 @@ use crate::rolling::RollingSeries;
 /// assert_eq!(ts.len(), 3);
 /// ```
 #[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeSeries {
     pub index: Vec<i64>,
     pub values: Vec<f64>,
@@ -1101,6 +1118,157 @@ impl TimeSeries {
             *result = window[1] / window[0] - 1.0;
         }
         Self::new(self.index.clone(), values)
+    }
+
+    // NAN HANDLING -----------------------------------------------------------
+
+    /// Returns a new series with `NaN` values replaced by the last observed
+    /// non-`NaN` value (last-observation-carried-forward).
+    ///
+    /// Gaps are filled by propagating the preceding valid value to the right.
+    /// Leading `NaN` values — those that appear before any valid observation —
+    /// are left as `NaN` because there is no prior value to carry forward.
+    ///
+    /// # Examples
+    ///
+    /// Interior and trailing gaps are filled:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(
+    ///     vec![1, 2, 3, 4, 5],
+    ///     vec![1.0, f64::NAN, f64::NAN, 4.0, f64::NAN],
+    /// ).unwrap();
+    ///
+    /// let filled = ts.forward_fill().unwrap();
+    ///
+    /// assert_eq!(filled.values, vec![1.0, 1.0, 1.0, 4.0, 4.0]);
+    /// ```
+    ///
+    /// Leading `NaN` values have no prior observation and are preserved:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(
+    ///     vec![1, 2, 3],
+    ///     vec![f64::NAN, f64::NAN, 3.0],
+    /// ).unwrap();
+    ///
+    /// let filled = ts.forward_fill().unwrap();
+    ///
+    /// assert!(filled.values[0].is_nan());
+    /// assert!(filled.values[1].is_nan());
+    /// assert_eq!(filled.values[2], 3.0);
+    /// ```
+    pub fn forward_fill(&self) -> Result<Self, TemporalSeriesError> {
+        let mut result = self.values.clone();
+        let mut last = f64::NAN;
+        for v in result.iter_mut() {
+            if !v.is_nan() {
+                last = *v;
+            } else if !last.is_nan() {
+                *v = last;
+            }
+        }
+        Self::new(self.index.clone(), result)
+    }
+
+    /// Returns a new series with `NaN` values replaced by the next observed
+    /// non-`NaN` value (next-observation-carried-backward).
+    ///
+    /// Gaps are filled by propagating the following valid value to the left.
+    /// Trailing `NaN` values — those that appear after the last valid
+    /// observation — are left as `NaN` because there is no future value to
+    /// carry backward.
+    ///
+    /// # Examples
+    ///
+    /// Interior and leading gaps are filled:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(
+    ///     vec![1, 2, 3, 4, 5],
+    ///     vec![f64::NAN, f64::NAN, 3.0, f64::NAN, 5.0],
+    /// ).unwrap();
+    ///
+    /// let filled = ts.backward_fill().unwrap();
+    ///
+    /// assert_eq!(filled.values, vec![3.0, 3.0, 3.0, 5.0, 5.0]);
+    /// ```
+    ///
+    /// Trailing `NaN` values have no following observation and are preserved:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(
+    ///     vec![1, 2, 3],
+    ///     vec![1.0, f64::NAN, f64::NAN],
+    /// ).unwrap();
+    ///
+    /// let filled = ts.backward_fill().unwrap();
+    ///
+    /// assert_eq!(filled.values[0], 1.0);
+    /// assert!(filled.values[1].is_nan());
+    /// assert!(filled.values[2].is_nan());
+    /// ```
+    pub fn backward_fill(&self) -> Result<Self, TemporalSeriesError> {
+        let mut result = self.values.clone();
+        let mut next = f64::NAN;
+        for v in result.iter_mut().rev() {
+            if !v.is_nan() {
+                next = *v;
+            } else if !next.is_nan() {
+                *v = next;
+            }
+        }
+        Self::new(self.index.clone(), result)
+    }
+
+    /// Returns a new series with every `NaN` replaced by a fixed scalar.
+    ///
+    /// Non-`NaN` values are passed through unchanged. Passing `f64::NAN` as
+    /// `fill_value` is a valid no-op — all `NaN` positions remain `NaN`.
+    ///
+    /// # Examples
+    ///
+    /// Replace missing values with zero:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(
+    ///     vec![1, 2, 3, 4],
+    ///     vec![1.0, f64::NAN, 3.0, f64::NAN],
+    /// ).unwrap();
+    ///
+    /// let filled = ts.fill_with(0.0).unwrap();
+    ///
+    /// assert_eq!(filled.values, vec![1.0, 0.0, 3.0, 0.0]);
+    /// ```
+    ///
+    /// A series with no `NaN` values is returned unchanged:
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(vec![1, 2, 3], vec![1.0, 2.0, 3.0]).unwrap();
+    ///
+    /// let filled = ts.fill_with(-1.0).unwrap();
+    ///
+    /// assert_eq!(filled.values, vec![1.0, 2.0, 3.0]);
+    /// ```
+    pub fn fill_with(&self, fill_value: f64) -> Result<Self, TemporalSeriesError> {
+        let result: Vec<f64> = self
+            .values
+            .iter()
+            .map(|&v| if v.is_nan() { fill_value } else { v })
+            .collect();
+        Self::new(self.index.clone(), result)
     }
 
     /// Creates a [`RollingSeries`] view over this series with the given window size.

@@ -21,6 +21,25 @@ pub type Timestamp = i64;
 ///
 /// Both invariants are enforced at construction time by [`Panel::new`].
 ///
+/// # Serialization
+///
+/// With the `serde` feature enabled, `Panel` derives [`serde::Serialize`]
+/// and [`serde::Deserialize`]. The JSON representation exposes three fields:
+///
+/// ```json
+/// {
+///   "index": [1, 2, 3],
+///   "symbols": ["AAPL", "MSFT"],
+///   "values": [[150.0, 152.0, 149.0], [300.0, 305.0, 298.0]]
+/// }
+/// ```
+///
+/// **Invariants on deserialization:** the derived `Deserialize` reconstructs
+/// the struct directly without calling [`Panel::new`], so the length invariants
+/// are not re-checked. A `Panel` deserialized from a valid serialized `Panel`
+/// is always valid; deserializing hand-crafted or untrusted JSON with
+/// mismatched lengths will produce an inconsistent `Panel`.
+///
 /// # Analytical methods
 ///
 /// Every analytical method available on [`TimeSeries`] is also available on
@@ -48,6 +67,7 @@ pub type Timestamp = i64;
 ///
 /// assert_eq!(panel.shape(), (3, 2));
 /// ```
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Panel {
     index: Vec<Timestamp>,
     symbols: Vec<String>,
@@ -136,6 +156,25 @@ impl Panel {
     /// ```
     pub fn is_empty(&self) -> bool {
         self.index.is_empty()
+    }
+
+    /// Returns the shared time index as a slice.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use temporalseries::panel::Panel;
+    ///
+    /// let panel = Panel::new(
+    ///     vec![10, 20, 30],
+    ///     vec!["A".into()],
+    ///     vec![vec![1.0, 2.0, 3.0]],
+    /// ).unwrap();
+    ///
+    /// assert_eq!(panel.index(), &[10, 20, 30]);
+    /// ```
+    pub fn index(&self) -> &[Timestamp] {
+        &self.index
     }
 
     /// Returns the number of series (columns) in the panel.

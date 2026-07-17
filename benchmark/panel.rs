@@ -52,10 +52,62 @@ fn bench_panel_shape(c: &mut Criterion) {
     });
 }
 
+// -----------------------------------------------------------------------
+// Analytical methods — one representative per category
+// -----------------------------------------------------------------------
+
+fn bench_panel_mean(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::mean 1000x10", |b| {
+        b.iter(|| black_box(&panel).mean())
+    });
+}
+
+fn bench_panel_std_deviation(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::std_deviation 1000x10", |b| {
+        b.iter(|| black_box(&panel).std_deviation())
+    });
+}
+
+fn bench_panel_simple_return(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::simple_return 1000x10", |b| {
+        b.iter(|| black_box(&panel).simple_return().unwrap())
+    });
+}
+
+fn bench_panel_pct_change(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::pct_change 1000x10", |b| {
+        b.iter(|| black_box(&panel).pct_change().unwrap())
+    });
+}
+
+fn bench_panel_moving_average(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::moving_average window=20 1000x10", |b| {
+        b.iter(|| black_box(&panel).moving_average(20).unwrap())
+    });
+}
+
+fn bench_panel_rolling_standard_deviation(c: &mut Criterion) {
+    let panel = make_panel();
+    c.bench_function("Panel::rolling_standard_deviation window=20 1000x10", |b| {
+        b.iter(|| black_box(&panel).rolling_standard_deviation(20).unwrap())
+    });
+}
+
 criterion_group!(
     benches,
     bench_panel_new,
     bench_panel_get_series,
-    bench_panel_shape
+    bench_panel_shape,
+    bench_panel_mean,
+    bench_panel_std_deviation,
+    bench_panel_simple_return,
+    bench_panel_pct_change,
+    bench_panel_moving_average,
+    bench_panel_rolling_standard_deviation,
 );
 criterion_main!(benches);

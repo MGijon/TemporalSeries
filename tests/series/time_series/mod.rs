@@ -1,11 +1,14 @@
 mod test_autocorrelation_function;
 mod test_average_true_range;
+mod test_backward_fill;
 mod test_borillenger_bads;
 mod test_crossover_signal;
 mod test_cumulative_return;
 mod test_dickey_fuller_test;
 mod test_excess_kurtosis;
 mod test_exponential_moving_average;
+mod test_fill_with;
+mod test_forward_fill;
 mod test_iqr;
 mod test_is_empty;
 mod test_jacque_bera_test;
