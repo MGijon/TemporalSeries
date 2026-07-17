@@ -34,13 +34,21 @@ name = "temporal_series"
 path = "benchmark/temporal_series.rs"
 harness = false
 
+[[bench]]
+name = "io"
+path = "benchmark/io.rs"
+harness = false
+required-features = ["parquet"]
+
 [dependencies]
 chrono = { version = "0.4", optional = true }
+parquet = { version = "59", optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
 
 [features]
 chrono = ["dep:chrono"]
 serde = ["dep:serde"]
+parquet = ["dep:parquet"]
 
 [[example]]
 name = "temporal_series_with_chrono"
@@ -51,6 +59,11 @@ required-features = ["chrono"]
 name = "serde_support"
 path = "examples/serde_support.rs"
 required-features = ["serde"]
+
+[[example]]
+name = "parquet_io"
+path = "examples/parquet_io.rs"
+required-features = ["parquet"]
 
 [dev-dependencies]
 criterion = { version = "0.8.2", features = ["html_reports"] }

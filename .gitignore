@@ -12,3 +12,7 @@
 test_output.csv
 test_panel_*.csv
 examples/panel_output.csv
+test_parquet_*.parquet
+bench_parquet_*.parquet
+examples/parquet_output.parquet
+examples/parquet_special.parquet

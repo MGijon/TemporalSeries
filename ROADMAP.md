@@ -3,7 +3,7 @@
 ## v0.1.3
 
 * [x] Expand benchmark surface — add benchmarks for Panel analytical methods and the `TemporalSeries` generic path; decide coverage for storage backends.
-* [ ] Parquet I/O — `read_parquet` / `write_parquet` behind an optional `parquet` feature flag, with tests, benchmarks, and an example.
+* [x] Parquet I/O — `read_parquet` / `write_parquet` behind an optional `parquet` feature flag, with tests, benchmarks, and an example.
 * [x] `RollingSeries` method expansion — add `.sum()`, `.min()`, `.max()`, `.std()` to complement the existing `.mean()`; keep the same lazy-handle design.
 * [x] `ChunkedBackend` — implement the stub in `crates/storage/chunked.rs`; fixed-size chunks suited for append-heavy workloads; full test coverage mirroring `ColumnarBackend` and `RowBackend`.
 * [x] Panel I/O — wide-format CSV reader/writer for `Panel` (one column per symbol, shared index column), so multi-asset data can be loaded without constructing each series by hand.
