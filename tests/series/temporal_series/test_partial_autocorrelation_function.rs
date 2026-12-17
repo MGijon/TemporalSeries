@@ -55,3 +55,20 @@ fn test__given_lag_out_of_range__when_compute_pacf__then_returns_parameter_range
         Err(TemporalSeriesError::ParameterRangeError(_))
     ));
 }
+
+#[test]
+#[allow(non_snake_case)]
+fn test__given_leading_nan__when_compute_pacf__then_returns_finite_value() {
+    // Given
+    let sut: TS = TemporalSeries::new(
+        (1..=7).collect(),
+        ColumnarBackend::new(vec![f64::NAN, 1.0, 3.0, 2.0, 5.0, 4.0, 6.0]),
+    )
+    .unwrap();
+
+    // When
+    let result: f64 = sut.partial_autocorrelation_function(2).unwrap();
+
+    // Then
+    assert!(result.is_finite());
+}

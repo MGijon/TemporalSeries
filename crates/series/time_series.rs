@@ -1,5 +1,9 @@
 use crate::errors::TemporalSeriesError;
 use crate::rolling::RollingSeries;
+use crate::series::stats::{
+    nan_skipping_autocorrelation, nan_skipping_excess_kurtosis, nan_skipping_jarque_bera,
+    nan_skipping_mean, nan_skipping_skewness, nan_skipping_std_deviation,
+};
 
 /// A one-dimensional time series of floating-point observations.
 ///
@@ -117,7 +121,8 @@ impl TimeSeries {
     ///
     /// $$\hat{\mu} = \frac{1}{n} \sum_{i=1}^{n} x_i$$
     ///
-    /// where `n` is the number of observations.
+    /// where `n` is the number of non-`NaN` observations. `NaN` values are
+    /// skipped; returns `NaN` if there are no valid observations.
     ///
     /// # Examples
     ///
@@ -131,29 +136,29 @@ impl TimeSeries {
     /// assert!(sut_2.mean() == 2.5);
     /// ```
     pub fn mean(&self) -> f64 {
-        let total_sum: f64 = self.values.iter().sum();
-        let len_casted: f64 = self.len() as f64;
-
-        total_sum / len_casted
+        nan_skipping_mean(self.values.iter().copied())
     }
 
-    // With Bessel's correction
-    // Compute the std stimator
-    // Lets assume that is working since all tests are passing
+    /// Returns the sample standard deviation (Bessel-corrected, denominator `n − 1`).
+    ///
+    /// `NaN` values are skipped, so `n` counts only the valid observations.
+    /// Returns `0.0` when there is exactly one valid observation and `NaN`
+    /// when there are none.
+    ///
+    /// # Formula
+    ///
+    /// $$\hat{\sigma} = \sqrt{\frac{1}{n-1} \sum_{i=1}^{n} \left(x_i - \hat{\mu}\right)^2}$$
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(vec![1, 2, 3], vec![f64::NAN, 1.0, 3.0]).unwrap();
+    /// assert!((ts.std_deviation() - 2.0_f64.sqrt()).abs() < 1e-12);
+    /// ```
     pub fn std_deviation(&self) -> f64 {
-        let estimated_mean: f64 = self.mean();
-        let len_casted: f64 = self.len() as f64;
-        if len_casted == 1.0 {
-            0.0
-        } else {
-            let bessels_correction_factor: f64 = 1.0 / (len_casted - 1.0);
-            let mut summatory: f64 = 0.0;
-
-            for element in &self.values {
-                summatory += (element - estimated_mean).powi(2);
-            }
-            bessels_correction_factor * summatory
-        }
+        nan_skipping_std_deviation(|| self.values.iter().copied())
     }
 
     /// Returns the p-th quantile of the series using linear interpolation.
@@ -664,9 +669,13 @@ impl TimeSeries {
     ///
     /// By definition $\rho(0) = 1$. Returns `NaN` if the series has zero variance.
     ///
+    /// `NaN` values are handled by pairwise deletion: the mean and variance use
+    /// every valid value, and a lagged pair contributes to the covariance only
+    /// when both of its values are valid.
+    ///
     /// # Errors
     ///
-    /// Returns [`TemporalSeriesError::EmptySeries`] if the series is empty, or
+    /// Returns [`TemporalSeriesError::EmptySeries`] if the series has no valid values, or
     /// [`TemporalSeriesError::ParameterRangeError`] if `lag >= n`.
     ///
     /// # Examples
@@ -680,24 +689,7 @@ impl TimeSeries {
     /// assert!((ts.autocorrelation_function(1).unwrap() - 0.4).abs() < 1e-9);
     /// ```
     pub fn autocorrelation_function(&self, lag: usize) -> Result<f64, TemporalSeriesError> {
-        let n: usize = self.len();
-        if n == 0 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        if lag >= n {
-            return Err(TemporalSeriesError::ParameterRangeError(format!(
-                "lag ({lag}) must be less than series length ({n})"
-            )));
-        }
-        let mean: f64 = self.mean();
-        let variance: f64 = self.values.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
-        if variance == 0.0 {
-            return Ok(f64::NAN);
-        }
-        let covariance: f64 = (lag..n)
-            .map(|t| (self.values[t] - mean) * (self.values[t - lag] - mean))
-            .sum::<f64>();
-        Ok(covariance / variance)
+        nan_skipping_autocorrelation(&self.values, lag)
     }
 
     /// Returns the partial autocorrelation function (PACF) at a given lag.
@@ -870,7 +862,8 @@ impl TimeSeries {
     /// $$\text{Skew} = \frac{\displaystyle\frac{1}{n}\sum_{i=1}^{n}(x_i - \bar{x})^3}{\left(\displaystyle\frac{1}{n}\sum_{i=1}^{n}(x_i - \bar{x})^2\right)^{3/2}}$$
     ///
     /// A symmetric distribution has skewness 0; positive values indicate a right tail,
-    /// negative values a left tail.
+    /// negative values a left tail. `NaN` values are skipped and `n` counts only
+    /// the valid observations.
     ///
     /// # Errors
     ///
@@ -886,18 +879,7 @@ impl TimeSeries {
     /// assert!(ts.skewness().unwrap().abs() < 1e-9);
     /// ```
     pub fn skewness(&self) -> Result<f64, TemporalSeriesError> {
-        let n: usize = self.len();
-        if n < 3 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        let mean: f64 = self.mean();
-        let nf: f64 = n as f64;
-        let m2: f64 = self.values.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
-        let m3: f64 = self.values.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / nf;
-        if m2 < f64::EPSILON {
-            return Ok(0.0);
-        }
-        Ok(m3 / m2.powf(1.5))
+        nan_skipping_skewness(|| self.values.iter().copied())
     }
 
     /// Returns the excess kurtosis of the series.
@@ -908,6 +890,7 @@ impl TimeSeries {
     ///
     /// A normal distribution has excess kurtosis 0 (mesokurtic). Positive values indicate
     /// heavy tails (leptokurtic); negative values indicate light tails (platykurtic).
+    /// `NaN` values are skipped and `n` counts only the valid observations.
     ///
     /// # Errors
     ///
@@ -923,18 +906,7 @@ impl TimeSeries {
     /// assert!((ts.excess_kurtosis().unwrap() - (-1.3)).abs() < 1e-9);
     /// ```
     pub fn excess_kurtosis(&self) -> Result<f64, TemporalSeriesError> {
-        let n: usize = self.len();
-        if n < 4 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        let mean: f64 = self.mean();
-        let nf: f64 = n as f64;
-        let m2: f64 = self.values.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
-        let m4: f64 = self.values.iter().map(|x| (x - mean).powi(4)).sum::<f64>() / nf;
-        if m2 < f64::EPSILON {
-            return Ok(-3.0);
-        }
-        Ok(m4 / m2.powi(2) - 3.0)
+        nan_skipping_excess_kurtosis(|| self.values.iter().copied())
     }
 
     /// Computes the Jarque-Bera test statistic.
@@ -943,17 +915,14 @@ impl TimeSeries {
     ///
     /// $$JB = n\!\left(\frac{S^2}{6} + \frac{K^2}{24}\right)$$
     ///
-    /// where $S$ is the skewness and $K$ the excess kurtosis.
-    /// Under $H_0$ (normality), $JB \sim \chi^2(2)$.
+    /// where $S$ is the skewness, $K$ the excess kurtosis and $n$ the number of
+    /// non-`NaN` observations. Under $H_0$ (normality), $JB \sim \chi^2(2)$.
     ///
     /// # Errors
     ///
     /// Propagates errors from [`TimeSeries::skewness`] and [`TimeSeries::excess_kurtosis`].
     pub fn jacque_bera_statistics(&self) -> Result<f64, TemporalSeriesError> {
-        let n: f64 = self.len() as f64;
-        let s: f64 = self.skewness()?;
-        let k: f64 = self.excess_kurtosis()?;
-        Ok(n * (s.powi(2) / 6.0 + k.powi(2) / 24.0))
+        nan_skipping_jarque_bera(|| self.values.iter().copied())
     }
 
     /// Tests for normality using the Jarque-Bera test.

@@ -51,3 +51,26 @@ fn test__given_too_short_series__when_jacque_bera_test__then_returns_empty_serie
     // Then
     assert!(matches!(result, Err(TemporalSeriesError::EmptySeries)));
 }
+
+#[test]
+#[allow(non_snake_case)]
+fn test__given_series_with_nan__when_compute_jacque_bera_statistics__then_uses_valid_count() {
+    // Given
+    // n must be the 5 valid observations, not the 7 positions.
+    let with_nan: TS = TemporalSeries::new(
+        (1..=7).collect(),
+        ColumnarBackend::new(vec![f64::NAN, 1.0, 2.0, f64::NAN, 3.0, 4.0, 10.0]),
+    )
+    .unwrap();
+    let without_nan: TS = TemporalSeries::new(
+        (1..=5).collect(),
+        ColumnarBackend::new(vec![1.0, 2.0, 3.0, 4.0, 10.0]),
+    )
+    .unwrap();
+
+    // When
+    let result: f64 = with_nan.jacque_bera_statistics().unwrap();
+
+    // Then
+    assert!((result - without_nan.jacque_bera_statistics().unwrap()).abs() < 1e-12);
+}

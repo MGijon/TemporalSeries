@@ -1,3 +1,4 @@
+mod stats;
 pub mod temporal_series;
 pub mod time_series;
 
