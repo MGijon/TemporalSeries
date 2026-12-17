@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use crate::errors::TemporalSeriesError;
+use crate::series::stats::{nan_skipping_mean, nan_skipping_std_deviation};
 use crate::storage::StorageBackend;
 use crate::time::TimeUnit;
 
@@ -326,23 +327,22 @@ impl<B: StorageBackend<f64>> TemporalSeries<f64, B> {
     /// Returns the arithmetic mean of the series.
     ///
     /// $$\hat{\mu} = \frac{1}{n} \sum_{i=1}^{n} x_i$$
+    ///
+    /// where `n` is the number of non-`NaN` observations. `NaN` values are
+    /// skipped; returns `NaN` if there are no valid observations.
     pub fn mean(&self) -> f64 {
-        let total: f64 = self.iter().sum();
-        total / self.len() as f64
+        nan_skipping_mean(self.iter().copied())
     }
 
-    /// Returns the sample variance (Bessel-corrected, denominator `n − 1`).
+    /// Returns the sample standard deviation (Bessel-corrected, denominator `n − 1`).
     ///
-    /// Named `std_deviation` to mirror [`crate::series::TimeSeries::std_deviation`],
-    /// which computes the same quantity.
+    /// $$\hat{\sigma} = \sqrt{\frac{1}{n-1} \sum_{i=1}^{n} \left(x_i - \hat{\mu}\right)^2}$$
+    ///
+    /// `NaN` values are skipped, so `n` counts only the valid observations.
+    /// Returns `0.0` when there is exactly one valid observation and `NaN`
+    /// when there are none.
     pub fn std_deviation(&self) -> f64 {
-        let mean = self.mean();
-        let n = self.len() as f64;
-        if n <= 1.0 {
-            return 0.0;
-        }
-        let sum_sq: f64 = self.iter().map(|x| (x - mean).powi(2)).sum();
-        sum_sq / (n - 1.0)
+        nan_skipping_std_deviation(|| self.iter().copied())
     }
 
     /// Returns the p-th quantile using linear interpolation (numpy `method='linear'`).

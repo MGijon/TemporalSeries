@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is loosely based on Keep a Changelog and Semantic Versioning.
 
+## [0.1.4] - 2026-12-17
+
+### Fixed
+
+- `std_deviation` on `TimeSeries`, `TemporalSeries` and `Panel` returned the
+  sample variance instead of the standard deviation. It now returns the
+  Bessel-corrected sample standard deviation (the square root of what it
+  returned before).
+
+### Changed
+
+- `mean` and `std_deviation` on `TimeSeries`, `TemporalSeries` and `Panel` now
+  skip `NaN` values instead of propagating them, consistent with `quantile`.
+  Statistics computed on the output of `pct_change`, `simple_return`, `shift`
+  or rolling windows (which emit leading `NaN`s) no longer collapse to `NaN`.
+- Both return `NaN` when the series has no non-`NaN` values; `std_deviation`
+  returns `0.0` when there is exactly one.
+
 ## [0.1.2] - 2026-06-19
 
 ### Added

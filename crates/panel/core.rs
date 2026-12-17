@@ -337,7 +337,7 @@ impl Panel {
             .collect()
     }
 
-    /// Returns the sample variance (Bessel-corrected) of each column.
+    /// Returns the sample standard deviation (Bessel-corrected, `NaN`-skipping) of each column.
     ///
     /// Delegates to [`TimeSeries::std_deviation`] for every column.
     ///

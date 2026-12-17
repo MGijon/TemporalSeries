@@ -1,5 +1,6 @@
 use crate::errors::TemporalSeriesError;
 use crate::rolling::RollingSeries;
+use crate::series::stats::{nan_skipping_mean, nan_skipping_std_deviation};
 
 /// A one-dimensional time series of floating-point observations.
 ///
@@ -117,7 +118,8 @@ impl TimeSeries {
     ///
     /// $$\hat{\mu} = \frac{1}{n} \sum_{i=1}^{n} x_i$$
     ///
-    /// where `n` is the number of observations.
+    /// where `n` is the number of non-`NaN` observations. `NaN` values are
+    /// skipped; returns `NaN` if there are no valid observations.
     ///
     /// # Examples
     ///
@@ -131,29 +133,29 @@ impl TimeSeries {
     /// assert!(sut_2.mean() == 2.5);
     /// ```
     pub fn mean(&self) -> f64 {
-        let total_sum: f64 = self.values.iter().sum();
-        let len_casted: f64 = self.len() as f64;
-
-        total_sum / len_casted
+        nan_skipping_mean(self.values.iter().copied())
     }
 
-    // With Bessel's correction
-    // Compute the std stimator
-    // Lets assume that is working since all tests are passing
+    /// Returns the sample standard deviation (Bessel-corrected, denominator `n − 1`).
+    ///
+    /// `NaN` values are skipped, so `n` counts only the valid observations.
+    /// Returns `0.0` when there is exactly one valid observation and `NaN`
+    /// when there are none.
+    ///
+    /// # Formula
+    ///
+    /// $$\hat{\sigma} = \sqrt{\frac{1}{n-1} \sum_{i=1}^{n} \left(x_i - \hat{\mu}\right)^2}$$
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use temporalseries::series::TimeSeries;
+    ///
+    /// let ts = TimeSeries::new(vec![1, 2, 3], vec![f64::NAN, 1.0, 3.0]).unwrap();
+    /// assert!((ts.std_deviation() - 2.0_f64.sqrt()).abs() < 1e-12);
+    /// ```
     pub fn std_deviation(&self) -> f64 {
-        let estimated_mean: f64 = self.mean();
-        let len_casted: f64 = self.len() as f64;
-        if len_casted == 1.0 {
-            0.0
-        } else {
-            let bessels_correction_factor: f64 = 1.0 / (len_casted - 1.0);
-            let mut summatory: f64 = 0.0;
-
-            for element in &self.values {
-                summatory += (element - estimated_mean).powi(2);
-            }
-            bessels_correction_factor * summatory
-        }
+        nan_skipping_std_deviation(|| self.values.iter().copied())
     }
 
     /// Returns the p-th quantile of the series using linear interpolation.
