@@ -4,23 +4,36 @@ All notable changes to this project will be documented in this file.
 
 The format is loosely based on Keep a Changelog and Semantic Versioning.
 
-## [0.1.4] - 2026-12-17
+## [0.2.0] - 2026-12-17
+
+This release changes the numbers returned by existing public methods, so it is
+a minor (breaking under 0.x semver) bump rather than a patch.
 
 ### Fixed
 
 - `std_deviation` on `TimeSeries`, `TemporalSeries` and `Panel` returned the
   sample variance instead of the standard deviation. It now returns the
   Bessel-corrected sample standard deviation (the square root of what it
-  returned before).
+  returned before). Code that applied `.sqrt()` to work around this must drop it.
 
 ### Changed
 
-- `mean` and `std_deviation` on `TimeSeries`, `TemporalSeries` and `Panel` now
-  skip `NaN` values instead of propagating them, consistent with `quantile`.
-  Statistics computed on the output of `pct_change`, `simple_return`, `shift`
-  or rolling windows (which emit leading `NaN`s) no longer collapse to `NaN`.
-- Both return `NaN` when the series has no non-`NaN` values; `std_deviation`
-  returns `0.0` when there is exactly one.
+- `mean`, `std_deviation`, `skewness`, `excess_kurtosis` and
+  `jacque_bera_statistics` / `jacque_bera_test` on `TimeSeries`,
+  `TemporalSeries` and `Panel` now skip `NaN` values instead of propagating
+  them; `n` counts only the valid observations. These statistics no longer
+  collapse to `NaN` when computed on the output of `pct_change`,
+  `simple_return`, `shift` or rolling windows, which emit leading `NaN`s.
+- `autocorrelation_function` and `partial_autocorrelation_function` handle
+  `NaN` by pairwise deletion: mean and variance use every valid value, and a
+  lagged pair contributes to the covariance only when both values are valid.
+  This keeps lags aligned when gaps are interior.
+- Edge cases: `mean` and `std_deviation` return `NaN` when there are no valid
+  values (previously `std_deviation` returned `0.0` on an empty series), and
+  `std_deviation` returns `0.0` with exactly one valid value. `skewness`,
+  `excess_kurtosis` and `autocorrelation_function` return
+  `TemporalSeriesError::EmptySeries` when too few valid values remain.
+- The Dickey-Fuller statistic and test still propagate `NaN`.
 
 ## [0.1.2] - 2026-06-19
 

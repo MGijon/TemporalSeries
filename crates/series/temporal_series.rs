@@ -1,7 +1,10 @@
 use std::marker::PhantomData;
 
 use crate::errors::TemporalSeriesError;
-use crate::series::stats::{nan_skipping_mean, nan_skipping_std_deviation};
+use crate::series::stats::{
+    nan_skipping_autocorrelation, nan_skipping_excess_kurtosis, nan_skipping_jarque_bera,
+    nan_skipping_mean, nan_skipping_skewness, nan_skipping_std_deviation,
+};
 use crate::storage::StorageBackend;
 use crate::time::TimeUnit;
 
@@ -634,30 +637,16 @@ impl<B: StorageBackend<f64>> TemporalSeries<f64, B> {
     ///
     /// By definition $\rho(0) = 1$. Returns `NaN` if the series has zero variance.
     ///
+    /// `NaN` values are handled by pairwise deletion: the mean and variance use
+    /// every valid value, and a lagged pair contributes to the covariance only
+    /// when both of its values are valid.
+    ///
     /// # Errors
     ///
-    /// Returns [`TemporalSeriesError::EmptySeries`] if the series is empty, or
+    /// Returns [`TemporalSeriesError::EmptySeries`] if the series has no valid values, or
     /// [`TemporalSeriesError::ParameterRangeError`] if `lag >= n`.
     pub fn autocorrelation_function(&self, lag: usize) -> Result<f64, TemporalSeriesError> {
-        let n = self.len();
-        if n == 0 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        if lag >= n {
-            return Err(TemporalSeriesError::ParameterRangeError(format!(
-                "lag ({lag}) must be less than series length ({n})"
-            )));
-        }
-        let vals = self.values_vec();
-        let mean = self.mean();
-        let variance: f64 = vals.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
-        if variance == 0.0 {
-            return Ok(f64::NAN);
-        }
-        let covariance: f64 = (lag..n)
-            .map(|t| (vals[t] - mean) * (vals[t - lag] - mean))
-            .sum::<f64>();
-        Ok(covariance / variance)
+        nan_skipping_autocorrelation(&self.values_vec(), lag)
     }
 
     /// Returns the partial autocorrelation function (PACF) at a given lag
@@ -801,58 +790,39 @@ impl<B: StorageBackend<f64>> TemporalSeries<f64, B> {
     ///
     /// $$\text{Skew} = \frac{m_3}{m_2^{3/2}}, \quad m_k = \frac{1}{n}\sum_{i=1}^{n}(x_i - \bar{x})^k$$
     ///
+    /// `NaN` values are skipped and `n` counts only the valid observations.
+    ///
     /// # Errors
     ///
     /// Returns [`TemporalSeriesError::EmptySeries`] if `n < 3`.
     pub fn skewness(&self) -> Result<f64, TemporalSeriesError> {
-        let n = self.len();
-        if n < 3 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        let mean = self.mean();
-        let nf = n as f64;
-        let m2: f64 = self.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
-        let m3: f64 = self.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / nf;
-        if m2 < f64::EPSILON {
-            return Ok(0.0);
-        }
-        Ok(m3 / m2.powf(1.5))
+        nan_skipping_skewness(|| self.iter().copied())
     }
 
     /// Returns the excess kurtosis of the series.
     ///
     /// $$\kappa_{excess} = \frac{m_4}{m_2^2} - 3$$
     ///
+    /// `NaN` values are skipped and `n` counts only the valid observations.
+    ///
     /// # Errors
     ///
     /// Returns [`TemporalSeriesError::EmptySeries`] if `n < 4`.
     pub fn excess_kurtosis(&self) -> Result<f64, TemporalSeriesError> {
-        let n = self.len();
-        if n < 4 {
-            return Err(TemporalSeriesError::EmptySeries);
-        }
-        let mean = self.mean();
-        let nf = n as f64;
-        let m2: f64 = self.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
-        let m4: f64 = self.iter().map(|x| (x - mean).powi(4)).sum::<f64>() / nf;
-        if m2 < f64::EPSILON {
-            return Ok(-3.0);
-        }
-        Ok(m4 / m2.powi(2) - 3.0)
+        nan_skipping_excess_kurtosis(|| self.iter().copied())
     }
 
     /// Computes the Jarque-Bera test statistic.
     ///
     /// $$JB = n\!\left(\frac{S^2}{6} + \frac{K^2}{24}\right) \sim \chi^2(2)$$
     ///
+    /// where `n` is the number of non-`NaN` observations.
+    ///
     /// # Errors
     ///
     /// Propagates errors from [`Self::skewness`] and [`Self::excess_kurtosis`].
     pub fn jacque_bera_statistics(&self) -> Result<f64, TemporalSeriesError> {
-        let n = self.len() as f64;
-        let s = self.skewness()?;
-        let k = self.excess_kurtosis()?;
-        Ok(n * (s.powi(2) / 6.0 + k.powi(2) / 24.0))
+        nan_skipping_jarque_bera(|| self.iter().copied())
     }
 
     /// Tests for normality using the Jarque-Bera test.

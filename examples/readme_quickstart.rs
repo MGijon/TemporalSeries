@@ -4,11 +4,8 @@ use temporalseries::series::TimeSeries;
 fn main() {
     // A single series: an integer index (e.g. Unix seconds) and its values.
     let index: Vec<i64> = (1..=6).collect();
-    let prices = TimeSeries::new(
-        index.clone(),
-        vec![100.0, 101.5, 99.8, 102.3, 103.1, 104.0],
-    )
-    .unwrap();
+    let prices =
+        TimeSeries::new(index.clone(), vec![100.0, 101.5, 99.8, 102.3, 103.1, 104.0]).unwrap();
 
     let returns = prices.pct_change().unwrap(); // value[t] / value[t-1] - 1
     let momentum = returns.rolling(3).mean().unwrap(); // lazy rolling window

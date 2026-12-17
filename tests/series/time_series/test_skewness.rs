@@ -43,3 +43,40 @@ fn test__given_series_too_short__when_compute_skewness__then_returns_error() {
     // Then
     assert!(matches!(result, Err(TemporalSeriesError::EmptySeries)));
 }
+
+#[test]
+#[allow(non_snake_case)]
+fn test__given_series_with_nan__when_compute_skewness__then_matches_series_without_nan() {
+    // Given
+    let with_nan: TimeSeries = TimeSeries::new(
+        (1..=7).collect(),
+        vec![f64::NAN, 1.0, 2.0, f64::NAN, 3.0, 4.0, 10.0],
+    )
+    .unwrap();
+    let without_nan: TimeSeries =
+        TimeSeries::new((1..=5).collect(), vec![1.0, 2.0, 3.0, 4.0, 10.0]).unwrap();
+
+    // When
+    let result: f64 = with_nan.skewness().unwrap();
+
+    // Then
+    assert!((result - without_nan.skewness().unwrap()).abs() < 1e-12);
+    assert!(result.is_finite());
+}
+
+#[test]
+#[allow(non_snake_case)]
+fn test__given_fewer_than_three_valid_values__when_compute_skewness__then_returns_empty_series_error()
+ {
+    // Given
+    let sut: TimeSeries = TimeSeries::new((1..=3).collect(), vec![f64::NAN, 1.0, 2.0]).unwrap();
+
+    // When
+    let result = sut.skewness();
+
+    // Then
+    assert!(matches!(
+        result,
+        Err(temporalseries::errors::TemporalSeriesError::EmptySeries)
+    ));
+}
